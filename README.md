@@ -51,6 +51,7 @@ Este repositório **não** inclui resultados fabricados, capturas de tela reais 
 - [Resultados e evidências](#resultados-e-evidências)
 - [Mitigações (resumo)](#mitigações-resumo)
 - [Aprendizados / conclusão](#aprendizados--conclusão)
+- [Entrega na DIO](#entrega-na-dio)
 - [Referências](#referências)
 - [Licença](#licença)
 
@@ -87,7 +88,7 @@ A rede host-only do VirtualBox (`vboxnet0`) deve ser utilizada para restringir a
 - **VirtualBox** instalado no host.
 - **Imagens/VMs**: Kali Linux e Metasploitable 2 configuradas.
 - **Kali Linux** com ferramentas disponíveis:
-  - `medusa` — verifique com `medusa -d` (módulos) e `medusa -v` (versão).
+  - `medusa` — verifique com `medusa -d` (módulos) e `medusa -V` (versão).
   - `nmap` — para enumeração e verificação de portas.
   - Navegador — para acesso ao DVWA.
 - **Rede host-only** configurada no VirtualBox.
@@ -125,13 +126,13 @@ project-cibersecurity-dio/
 
 As wordlists são pequenas, didáticas e contêm credenciais públicas de laboratório / listas didáticas. Elas **não** devem ser tratadas como listas de ataque para ambientes reais.
 
-| Arquivo | Cenário | Finalidade | Origem |
+| Arquivo | Cenário | Uso no repositório | Origem |
 |---|---|---|---|
-| [`wordlists/usuarios_ftp.txt`](wordlists/usuarios_ftp.txt) | FTP | Usuários candidatos para teste de autenticação FTP | Lista didática / credenciais públicas de laboratório |
-| [`wordlists/senhas_ftp.txt`](wordlists/senhas_ftp.txt) | FTP | Senhas candidatas para força bruta em FTP | Lista didática / credenciais públicas de laboratório |
-| [`wordlists/senhas_dvwa.txt`](wordlists/senhas_dvwa.txt) | DVWA | Senhas candidatas para formulário web do DVWA | Lista didática / credenciais públicas de laboratório |
-| [`wordlists/usuarios_smb.txt`](wordlists/usuarios_smb.txt) | SMB | Usuários candidatos para password spraying em SMB | Lista didática / credenciais públicas de laboratório |
-| [`wordlists/senhas_smb.txt`](wordlists/senhas_smb.txt) | SMB | Senhas candidatas para testes SMB | Lista didática / credenciais públicas de laboratório |
+| [`wordlists/usuarios_ftp.txt`](wordlists/usuarios_ftp.txt) | FTP | Variante opcional: múltiplos usuários com `-U` (força bruta cruzada usuários × senhas); o comando principal usa `-u msfadmin` | Lista didática / credenciais públicas de laboratório |
+| [`wordlists/senhas_ftp.txt`](wordlists/senhas_ftp.txt) | FTP | Comando principal: lista de senhas com `-P` em força bruta contra usuário único | Lista didática / credenciais públicas de laboratório |
+| [`wordlists/senhas_dvwa.txt`](wordlists/senhas_dvwa.txt) | DVWA | Comando principal: lista de senhas com `-P` no formulário web | Lista didática / credenciais públicas de laboratório |
+| [`wordlists/usuarios_smb.txt`](wordlists/usuarios_smb.txt) | SMB | Comando principal: lista de usuários com `-U` no password spraying | Lista didática / credenciais públicas de laboratório |
+| [`wordlists/senhas_smb.txt`](wordlists/senhas_smb.txt) | SMB | Variante opcional: lista de senhas com `-P` para força bruta por senha (distinta do spraying, que usa `-p` com senha única) | Lista didática / credenciais públicas de laboratório |
 
 ## Como executar (visão geral)
 
@@ -165,7 +166,7 @@ As wordlists são pequenas, didáticas e contêm credenciais públicas de labora
 
 - **Porta/Serviço:** 21/tcp (FTP/vsftpd)
 - **Módulo Medusa:** `ftp`
-- **Wordlist:** `wordlists/senhas_ftp.txt`
+- **Wordlists:** `wordlists/senhas_ftp.txt` (principal) e `wordlists/usuarios_ftp.txt` (variante opcional)
 - **Documentação detalhada:** [`docs/02-cenario-ftp.md`](docs/02-cenario-ftp.md)
 - **Script:** [`scripts/ataque_ftp.sh`](scripts/ataque_ftp.sh)
 
@@ -174,6 +175,14 @@ As wordlists são pequenas, didáticas e contêm credenciais públicas de labora
 ```bash
 medusa -h "$ALVO" -u msfadmin -P wordlists/senhas_ftp.txt -M ftp -t 4 -F
 ```
+
+**Variante opcional (vários usuários × lista de senhas — força bruta cruzada):**
+
+```bash
+medusa -h "$ALVO" -U wordlists/usuarios_ftp.txt -P wordlists/senhas_ftp.txt -M ftp -t 4 -F
+```
+
+Nessa variante, o Medusa testa combinações de múltiplos usuários e senhas; remova `-F` se quiser observar todos os pares válidos encontrados.
 
 **Validação esperada:** ao identificar uma credencial válida, conecte-se ao serviço FTP com `ftp <IP_ALVO>` e confirme o acesso com comandos como `pwd` e `ls`.
 
@@ -224,6 +233,14 @@ nmap -Pn -p 139,445 --script smb-enum-users <IP_ALVO>
 medusa -h "$ALVO" -U wordlists/usuarios_smb.txt -p "$SENHA_SPRAY" -M smbnt -m GROUP:LOCAL -L -t 5 -F
 ```
 
+**Variante opcional — força bruta por lista de senhas (diferente de spraying):**
+
+```bash
+medusa -h "$ALVO" -U wordlists/usuarios_smb.txt -P wordlists/senhas_smb.txt -M smbnt -m GROUP:LOCAL -t 5 -F
+```
+
+Nesta variante, `-P` substitui a senha única `-p` e testa múltiplas senhas; não se trata de password spraying e o risco de lockout por conta tende a ser maior.
+
 **Validação esperada:** ao identificar uma credencial válida, valide com `smbclient -L //<IP_ALVO> -U <USUARIO>`.
 
 **Evidências:** PENDENTE — consulte a [tabela de evidências](#resultados-e-evidências).
@@ -256,20 +273,40 @@ Detalhamento completo em [`docs/05-mitigacoes.md`](docs/05-mitigacoes.md).
 
 ## Aprendizados / conclusão
 
-Este repositório organiza, de forma didática, os principais elementos do desafio: montagem de ambiente isolado, documentação de cenários de força bruta em FTP, Web e SMB, automação com scripts e proposição de mitigações. A execução prática, a coleta de evidências e a validação dos resultados devem ser realizadas pelo autor em seu próprio laboratório, com registro responsável e ético. O valor do material está na clareza do processo, na rastreabilidade das ações e na consciência sobre defesa e uso autorizado.
+A documentação destes cenários reforça pontos técnicos que vão além da execução de comandos:
+
+- **Isolamento por rede host-only:** a escolha por host-only mantém o tráfego restrito ao host e às VMs do laboratório. Isso reduz o risco de o alvo vulnerável ficar alcançável pela internet ou pela LAN real, o que é essencial quando se trabalha com serviços intencionalmente inseguros como Metasploitable 2 e DVWA.
+- **Critério de sucesso no `web-form` (`DENY-SIGNAL`):** no módulo `web-form`, o Medusa não "reconhece" a senha correta por magia; ele interpreta a resposta HTTP com base na ausência do sinal de negação definido em `DENY-SIGNAL`. Por isso, uma sessão inválida, cookie ausente ou sinal mal configurado poderia gerar falso positivo ou falso negativo, tornando a preparação da sessão (`security=low` e `PHPSESSID` válido) parte do próprio controle de qualidade do teste.
+- **`-L` não caracteriza password spraying:** a flag `-L` apenas distribui usuários entre threads, alterando a estratégia de paralelismo. O que caracteriza o spraying é a combinação de uma lista de usuários (`-U`) com uma única senha (`-p`); inverter essa lógica para múltiplas senhas por usuário muda a técnica para força bruta convencional e altera o perfil de risco.
+- **Enumeração antes do spraying e risco de lockout:** no SMB, enumerar usuários antes do spraying ajuda a direcionar tentativas a contas existentes, reduzindo ruído. Ao mesmo tempo, essa etapa muda a leitura defensiva: políticas de bloqueio por conta (lockout) precisam considerar que poucas tentativas distribuídas por muitos usuários podem passar despercebidas se não houver correlação por origem, janela temporal e padrão de autenticação.
+- **Controles que efetivamente fecham o vetor:** mensagens de erro genéricas reduzem enumeração; rate limit e CAPTCHA adaptativo elevam o custo da automação; políticas de bloqueio progressivo/backoff limitam tentativas; e MFA adiciona uma barreira independente da senha. Na prática, a defesa eficaz depende da combinação desses controles com monitoramento e resposta, não de uma única medida isolada.
+
+A execução prática, a coleta de evidências e a validação dos resultados devem ser realizadas pelo autor em seu próprio laboratório, com registro responsável e ético.
+
+## Entrega na DIO
+
+- **Repositório:** [https://github.com/diegovieiradv/project-cibersecurity-dio](https://github.com/diegovieiradv/project-cibersecurity-dio)
+
+**Descrição sugerida (pronta para colar na plataforma):**
+
+> Laboratório documentado de auditoria de segurança em ambiente isolado, com cenários de força bruta em FTP, formulário web (DVWA) e SMB usando Kali Linux e Medusa. O repositório reúne documentação técnica em PT-BR, wordlists didáticas, scripts de apoio e recomendações de mitigação, com evidências marcadas como pendentes para execução responsável no próprio laboratório.
 
 ## Referências
 
 - [Medusa — Documentação oficial (Foofus)](https://jmk-foofus.github.io/medusa/medusa.html)
 - [Kali Linux Tools — medusa](https://www.kali.org/tools/medusa/)
+- [Nmap — Manual Oficial](https://nmap.org/book/man.html)
 - [DVWA — Damn Vulnerable Web Application (GitHub)](https://github.com/digininja/DVWA)
 - [Rapid7 — Metasploitable 2](https://docs.rapid7.com/metasploit/metasploitable-2/)
 - [OWASP — Brute Force Attack](https://owasp.org/www-community/attacks/Brute_force_attack)
 - [OWASP — Blocking Brute Force Attacks](https://owasp.org/www-community/controls/Blocking_Brute_Force_Attacks)
+- [GitHub Quick Start](https://docs.github.com/pt/get-started/start-your-journey)
+- [GitHub Docs — Sintaxe básica de escrita e formatação no Markdown](https://docs.github.com/pt/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax)
+- DIO — Slide do desafio: "Criando um Ataque Brute Force de senhas com Medusa e Kali Linux"
 - [DIO — Digital Innovation One](https://www.dio.me/)
 
 ## Licença
 
 Este projeto está licenciado sob a licença MIT. Veja o arquivo [`LICENSE`](LICENSE).
 
-**Antes de publicar no GitHub, substitua obrigatoriamente o placeholder `<NOME_DO_AUTOR>` no arquivo [`LICENSE`](LICENSE) pelo seu nome (ou nome da organização) titular dos direitos.**
+O titular dos direitos autorais indicado no arquivo [`LICENSE`](LICENSE) é Diego Vieira. Ao reutilizar este material, mantenha a atribuição conforme os termos da licença MIT.

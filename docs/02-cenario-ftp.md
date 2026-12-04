@@ -11,14 +11,15 @@ Demonstrar o uso do Medusa para testar credenciais fracas no serviço FTP (porta
 - **Alvo:** Metasploitable 2 (`<IP_ALVO>`)
 - **Serviço:** FTP (vsftpd) — porta 21/tcp
 - **Módulo Medusa:** `ftp`
-- **Wordlist:** [`../wordlists/senhas_ftp.txt`](../wordlists/senhas_ftp.txt)
-- **Usuário de teste:** `msfadmin` (credencial DEFAULT do ambiente vulnerável de laboratório)
+- **Wordlist principal:** [`../wordlists/senhas_ftp.txt`](../wordlists/senhas_ftp.txt)
+- **Wordlist opcional (usuários):** [`../wordlists/usuarios_ftp.txt`](../wordlists/usuarios_ftp.txt) — usada na variante de força bruta cruzada
+- **Usuário de teste (comando principal):** `msfadmin` (credencial DEFAULT do ambiente vulnerável de laboratório)
 
 ## Pré-requisitos
 
 - Ambiente montado conforme [`01-ambiente.md`](01-ambiente.md).
 - Serviço FTP acessível no alvo (`nmap -sV -p 21 <IP_ALVO>`).
-- Kali Linux com `medusa` instalado (`medusa -d` para listar módulos; `medusa -v` para versão).
+- Kali Linux com `medusa` instalado (`medusa -d` para listar módulos; `medusa -V` para versão).
 
 ## Comando esperado
 
@@ -37,6 +38,14 @@ Parâmetros relevantes:
 | `-M ftp` | Módulo FTP |
 | `-t 4` | 4 threads paralelas |
 | `-F` | Interrompe ao encontrar a primeira credencial válida |
+
+**Variante opcional — vários usuários × lista de senhas (força bruta cruzada):**
+
+```bash
+medusa -h "$ALVO" -U wordlists/usuarios_ftp.txt -P wordlists/senhas_ftp.txt -M ftp -t 4 -F
+```
+
+Nessa variante, `-U` substitui `-u` para testar múltiplos usuários candidatos. O objetivo é cobrir combinações usuário/senha; diferentemente do spraying, aqui há múltiplas senhas e múltiplos usuários. Remova `-F` se quiser observar todos os pares válidos encontrados.
 
 Opcional: `-e ns` para testar senha vazia (`n`) e senha igual ao nome de usuário (`s`).
 

@@ -50,6 +50,14 @@ Parâmetros relevantes:
 
 > **Nota de compatibilidade:** alguns tutoriais antigos citam o módulo `smb`. No Medusa 2.3 do Kali, o módulo correto é `smbnt`. Verifique com `medusa -d`.
 
+**Variante opcional — força bruta por lista de senhas (diferente de spraying):**
+
+```bash
+medusa -h "$ALVO" -U wordlists/usuarios_smb.txt -P wordlists/senhas_smb.txt -M smbnt -m GROUP:LOCAL -t 5 -F
+```
+
+Nesta variante, `-P` substitui `-p` e o Medusa testa múltiplas senhas para os usuários informados. Isso **não** caracteriza password spraying (que usa uma única senha contra vários usuários); o risco de lockout por conta tende a ser maior, portanto use apenas com cautela no laboratório.
+
 ## Script de apoio
 
 O script [`../scripts/ataque_smb_spray.sh`](../scripts/ataque_smb_spray.sh) automatiza a execução:
