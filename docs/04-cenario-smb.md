@@ -1,102 +1,73 @@
-# 04 — Cenário 3: Password Spraying em SMB (Medusa)
+# 04 — Cenário 3: SMB — Análise de Configuração e Logs
 
-> **Aviso:** Execute este cenário apenas em ambiente isolado, próprio e autorizado. Não execute contra sistemas de terceiros. Ataques de spraying podem causar bloqueio de contas (lockout) mesmo em ambientes de teste.
+> **Aviso:** Execute testes apenas em ambiente isolado, próprio e autorizado. Não execute contra sistemas de terceiros. Configurações inseguras de SMB (como acesso guest e compartilhamentos permissivos) devem ser tratadas apenas em laboratório.
 
 ## Objetivo
 
-Demonstrar enumeração de usuários SMB e password spraying com Medusa, utilizando o módulo `smbnt`, para identificar contas com senhas fracas em um alvo de laboratório.
+Documentar a análise controlada do serviço SMB/Samba no laboratório, com foco em configuração, compartilhamentos, permissões e registros de log. Conceitos de enumeração e password spraying são registrados apenas como estudo teórico complementar.
 
 ## Contexto
 
-- **Alvo:** Metasploitable 2 (`<IP_ALVO>`)
-- **Serviço:** Samba/SMB — portas 139/tcp e 445/tcp
-- **Módulo Medusa:** `smbnt` (no Medusa 2.3; verifique com `medusa -d`)
-- **Wordlists:** [`../wordlists/usuarios_smb.txt`](../wordlists/usuarios_smb.txt), [`../wordlists/senhas_smb.txt`](../wordlists/senhas_smb.txt)
-- **Credenciais de laboratório:** `msfadmin` (DEFAULT do Metasploitable 2)
+- **Alvo:** Metasploitable 2 (`192.168.56.101`)
+- **Atacante (contexto do laboratório):** Kali Linux (`192.168.56.102`)
+- **Serviço:** Samba 3.0.20-Debian — portas 139/tcp e 445/tcp
+- **Ferramenta de referência (não executada):** Medusa 2.3 (módulo `smbnt`)
 
-## Enumeração de usuários
+## Evidências reais
 
-Antes do spraying, enumere usuários expostos pelo serviço SMB:
+| Evidência | Arquivo | Resultado observado | Classificação |
+|---|---|---|---|
+| Configuração de compartilhamentos | ![Configuração de compartilhamentos SMB](../images/04-smb/smb-configuracao-compartilhamentos.png) | `testparm`/configuração analisada; compartilhamento `tmp` → `/tmp`, `guest ok = Yes`, `read only = No`. **Possível duplicidade visual** com a captura de permissões (ambas mantidas). | Comprovado por imagem |
+| Arquivos de log do Samba | ![Arquivos de log do Samba](../images/04-smb/smb-arquivos-de-log.png) | Arquivos de log do Samba identificados no sistema alvo. | Comprovado por imagem |
+| Análise do log.nmbd | ![Análise do log.nmbd](../images/04-smb/smb-analise-log-nmbd.png) | Samba **3.0.20-Debian** observado; WORKGROUP e servidor **METASPLOITABLE** identificados. | Comprovado por imagem |
+| Análise do log.smbd | ![Análise do log.smbd](../images/04-smb/smb-analise-log-smbd.png) | Registros do `smbd` analisados no contexto do laboratório. | Comprovado por imagem |
+| Permissões do diretório /tmp | ![Permissões do diretório tmp](../images/04-smb/smb-permissoes-diretorio-tmp.png) | Permissões `drwxrwxrwt` com **sticky bit** observadas. **Possível duplicidade visual** com a captura de configuração (ambas mantidas). | Comprovado por imagem |
 
-```bash
-nmap -Pn -p 139,445 --script smb-enum-users <IP_ALVO>
-```
+## Resultado real do cenário
 
-A enumeração ajuda a construir uma lista de usuários realista. A wordlist `usuarios_smb.txt` deste repositório é uma lista didática baseada em contas comuns do laboratório.
+- **Comprovado por imagem:** Samba identificado no alvo; versão **Samba 3.0.20-Debian** observada no `log.nmbd`.
+- **Relatado pelo autor (sem captura identificada):** porta 445 em estado LISTEN.
+- **Comprovado por imagem:** `testparm` analisado.
+- **Comprovado por imagem:** compartilhamento `tmp` mapeado para `/tmp`, com `guest ok = Yes` e `read only = No`.
+- **Comprovado por imagem:** permissões `drwxrwxrwt` com sticky bit em diretório/compartilhamento analisado.
+- **Comprovado por imagem:** `log.smbd` e `log.nmbd` analisados.
+- **Comprovado por imagem:** WORKGROUP e servidor METASPLOITABLE identificados.
 
-<!-- CAPTURA: saída do nmap smb-enum-users -->
+> **Limites explícitos:** não se afirma enumeração remota de usuários executada, password spraying executado, descoberta de credenciais ou acesso remoto bem-sucedido. Não há evidência de execução de scripts ou de uso das wordlists SMB (materiais de apoio mantidos apenas localmente pelo autor, não publicados neste repositório).
 
-## Comando esperado (password spraying)
+## Estudo teórico complementar (não executado neste laboratório)
 
-No password spraying, testa-se **uma senha contra múltiplos usuários**, reduzindo o risco de lockout por conta em comparação com força bruta tradicional por usuário:
+Os itens abaixo são **conceitos** mantidos para fins didáticos e de defesa. Eles **não** foram executados neste laboratório e **não** devem ser lidos como procedimento realizado. As wordlists e scripts citados nos exemplos são materiais locais não publicados.
 
-```bash
-export ALVO=<IP_ALVO>
-medusa -h "$ALVO" -U wordlists/usuarios_smb.txt -p msfadmin -M smbnt -m GROUP:LOCAL -L -t 5 -F
-```
+- **Enumeração de usuários SMB:** conceito usado para identificar contas expostas por serviços SMB mal configurados. Em termos defensivos, a mitigação envolve restringir enumeração anônima, endurecer configuração do Samba e monitorar consultas anômalas. Risco: exposição de superfície de autenticação e apoio a tentativas de password spraying.
+- **Password spraying:** técnica conceitual que testa uma senha comum contra vários usuários para reduzir lockout por conta. Em defesa, exige correlação de falhas por origem/janela temporal, políticas de bloqueio inteligentes, MFA e alertas. Risco: comprometimento de contas com senhas fracas e baixo ruído por conta.
+- **Validação de acesso com cliente SMB:** conceito de verificação pós-autenticação para confirmar permissões efetivas. Em defesa, serve para auditoria autorizada de exposição de compartilhamentos. Risco quando mal controlado: acesso indevido a dados e movimento lateral.
 
-Parâmetros relevantes:
-
-| Parâmetro | Função |
-|---|---|
-| `-h` | Host alvo |
-| `-U` | Arquivo com lista de usuários |
-| `-p` | Senha única para spraying (use `-P` para lista de senhas, com cautela) |
-| `-M smbnt` | Módulo SMB NT |
-| `-m GROUP:LOCAL` | Grupo local para autenticação |
-| `-L` | Paraleliza os logins usando um usuário por thread (o padrão é processar um usuário inteiro antes de prosseguir). Neste cenário, o efeito de *password spraying* vem do uso de senha única (`-p`) com lista de usuários (`-U`); `-L` apenas distribui os usuários entre threads. |
-| `-t 5` | 5 threads |
-| `-F` | Interrompe ao encontrar a primeira credencial válida |
-
-> **Nota de compatibilidade:** alguns tutoriais antigos citam o módulo `smb`. No Medusa 2.3 do Kali, o módulo correto é `smbnt`. Verifique com `medusa -d`.
-
-**Variante opcional — força bruta por lista de senhas (diferente de spraying):**
+### Comandos de estudo conceitual — não executado neste laboratório
 
 ```bash
-medusa -h "$ALVO" -U wordlists/usuarios_smb.txt -P wordlists/senhas_smb.txt -M smbnt -m GROUP:LOCAL -t 5 -F
+# ESTUDO CONCEITUAL — NÃO EXECUTADO NESTE LABORATÓRIO
+nmap -Pn -p 139,445 --script smb-enum-users 192.168.56.101
+
+# ESTUDO CONCEITUAL — NÃO EXECUTADO NESTE LABORATÓRIO
+medusa -h 192.168.56.101 -U wordlists/usuarios_smb.txt -p msfadmin -M smbnt -m GROUP:LOCAL -L -t 5 -F
+
+# ESTUDO CONCEITUAL — NÃO EXECUTADO NESTE LABORATÓRIO (variante de força bruta, não spraying)
+medusa -h 192.168.56.101 -U wordlists/usuarios_smb.txt -P wordlists/senhas_smb.txt -M smbnt -m GROUP:LOCAL -t 5 -F
+
+# ESTUDO CONCEITUAL — NÃO EXECUTADO NESTE LABORATÓRIO
+smbclient -L //192.168.56.101 -U <USUARIO>
 ```
 
-Nesta variante, `-P` substitui `-p` e o Medusa testa múltiplas senhas para os usuários informados. Isso **não** caracteriza password spraying (que usa uma única senha contra vários usuários); o risco de lockout por conta tende a ser maior, portanto use apenas com cautela no laboratório.
+> **Compatibilidade (referência):** no Medusa 2.3 o módulo correto é `smbnt` (não `smb`). Verifique com `medusa -d`.
 
-## Script de apoio
+## Script de apoio e wordlists (mantidos localmente)
 
-O script [`../scripts/ataque_smb_spray.sh`](../scripts/ataque_smb_spray.sh) automatiza a execução:
+Um script de apoio didático para o cenário SMB (`scripts/ataque_smb_spray.sh`) e wordlists SMB didáticas foram mantidos apenas no ambiente local do autor e **não integram a versão pública** deste repositório. Não há evidência de execução desses materiais neste laboratório e **não devem ser tratados como evidência**; a documentação preserva apenas seu valor conceitual.
 
-```bash
-export ALVO=<IP_ALVO>
-export SENHA_SPRAY=msfadmin
-chmod +x scripts/ataque_smb_spray.sh
-./scripts/ataque_smb_spray.sh
-```
+## Observações
 
-O script valida a wordlist de usuários, imprime o comando completo e utiliza `SENHA_SPRAY` com default `msfadmin` (DEFAULT do laboratório).
-
-## Validação de acesso
-
-Ao identificar uma credencial válida, valide com `smbclient`:
-
-```bash
-smbclient -L //<IP_ALVO> -U <USUARIO_ENCONTRADO>
-# ou acesso a um compartilhamento específico
-smbclient //<IP_ALVO>/tmp -U <USUARIO_ENCONTRADO>
-```
-
-## Evidências (PENDENTE)
-
-Nenhum comando foi executado na criação deste repositório. Preencha após a execução real no laboratório.
-
-| Evidência | Status | Arquivo esperado |
-|---|---|---|
-| Enumeração de usuários SMB via Nmap | PENDENTE | `images/03-smb-enum.png` |
-| Execução do Medusa (smbnt) com credencial identificada | PENDENTE | `images/03-smb-medusa.png` |
-| Validação de acesso com `smbclient` | PENDENTE | `images/03-smb-validacao.png` |
-
-<!-- CAPTURA: nmap -Pn -p 139,445 --script smb-enum-users <IP_ALVO> -->
-<!-- CAPTURA: execução do medusa/ataque_smb_spray.sh mostrando credencial encontrada -->
-<!-- CAPTURA: smbclient listando compartilhamentos ou acessando recurso -->
-
-## Avisos importantes
-
-- **Lockout:** políticas de bloqueio de conta podem ser acionadas por tentativas repetidas. Em ambientes corporativos, isso pode causar indisponibilidade; em laboratório, confirme o comportamento esperado antes de aumentar threads ou wordlists.
-- **SMBv1:** o Metasploitable 2 utiliza implementações antigas de SMB; não replique essa configuração fora do laboratório.
+- **Lockout:** políticas de bloqueio podem ser acionadas por tentativas repetidas; em ambientes reais isso exige coordenação e autorização formal.
+- **SMBv1/serviços legados:** o Metasploitable 2 utiliza implementações antigas; não replique essa configuração fora do laboratório.
+- O compartilhamento `tmp` com `guest ok = Yes` e `read only = No` representa risco de exposição indevida em ambientes reais.
 - Consulte [`05-mitigacoes.md`](05-mitigacoes.md) para contramedidas.

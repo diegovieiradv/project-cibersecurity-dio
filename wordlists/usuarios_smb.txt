@@ -1,5 +1,0 @@
-msfadmin
-user
-root
-postgres
-sys

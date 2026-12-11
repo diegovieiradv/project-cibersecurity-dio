@@ -1,92 +1,90 @@
-# 02 — Cenário 1: Força Bruta em FTP (Medusa)
+# 02 — Cenário 1: Autenticação FTP (análise controlada)
 
-> **Aviso:** Execute este cenário apenas em ambiente isolado, próprio e autorizado. Não execute contra sistemas de terceiros.
+> **Aviso:** Execute testes apenas em ambiente isolado, próprio e autorizado. Não execute contra sistemas de terceiros.
 
 ## Objetivo
 
-Demonstrar o uso do Medusa para testar credenciais fracas no serviço FTP (porta 21/tcp) de um alvo de laboratório, utilizando wordlist controlada e validando o acesso obtido.
+Documentar a análise controlada do serviço FTP (porta 21/tcp) no laboratório, incluindo evidências de autenticação manual, registros de falha em log e uso do Medusa como ferramenta de referência — sem afirmar descoberta de credenciais por força bruta.
 
 ## Contexto
 
-- **Alvo:** Metasploitable 2 (`<IP_ALVO>`)
-- **Serviço:** FTP (vsftpd) — porta 21/tcp
-- **Módulo Medusa:** `ftp`
-- **Wordlist principal:** [`../wordlists/senhas_ftp.txt`](../wordlists/senhas_ftp.txt)
-- **Wordlist opcional (usuários):** [`../wordlists/usuarios_ftp.txt`](../wordlists/usuarios_ftp.txt) — usada na variante de força bruta cruzada
-- **Usuário de teste (comando principal):** `msfadmin` (credencial DEFAULT do ambiente vulnerável de laboratório)
+- **Alvo:** Metasploitable 2 (`192.168.56.101`)
+- **Atacante:** Kali Linux (`192.168.56.102`)
+- **Serviço:** FTP (vsftpd 2.3.4) — porta 21/tcp
+- **Ferramenta de referência:** Medusa 2.3 (módulo `ftp`)
+- **Credencial de laboratório (contexto didático):** `msfadmin` (credencial DEFAULT do Metasploitable 2)
 
-## Pré-requisitos
+## Evidências reais
 
-- Ambiente montado conforme [`01-ambiente.md`](01-ambiente.md).
-- Serviço FTP acessível no alvo (`nmap -sV -p 21 <IP_ALVO>`).
-- Kali Linux com `medusa` instalado (`medusa -d` para listar módulos; `medusa -V` para versão).
+| Evidência | Arquivo | Resultado observado | Classificação |
+|---|---|---|---|
+| Criação/exibição de wordlists | ![Criação de wordlists](../images/02-ftp/criacao-wordlists.png) | Wordlists preparadas no laboratório. **Divergência:** as wordlists exibidas na captura podem diferir das wordlists didáticas mantidas localmente pelo autor (não publicadas neste repositório). | Comprovado por imagem (preparação) / conteúdo divergente do material local |
+| Identificação do serviço FTP | ![Identificação do serviço FTP](../images/02-ftp/identificacao-ftp.png) | Serviço FTP identificado no alvo (vsftpd). | Comprovado por imagem |
+| Módulo FTP no Medusa | ![Módulo FTP no Medusa](../images/02-ftp/modulo-ftp-medusa.png) | Medusa 2.3 exibido no contexto do módulo FTP. | Comprovado por imagem (ferramenta) |
+| Conexão/sessão FTP | ![Conexão FTP](../images/02-ftp/conexao-ftp.png) | Conexão ao serviço FTP realizada para validação manual (nome do arquivo preservado). | Comprovado por imagem |
+| Autenticação válida (manual) | ![Autenticação FTP válida](../images/02-ftp/ftp-autenticacao-valida.png) | Login **manual** com credencial padrão de laboratório conhecida → `230 Login successful`. | Comprovado por imagem |
+| Autenticação rejeitada | ![Autenticação FTP rejeitada](../images/02-ftp/ftp-autenticacao-rejeitada.png) | Tentativa rejeitada → `530 Login incorrect`. | Comprovado por imagem |
+| Evidência em logs | ![Evidência de logs FTP](../images/02-ftp/evidencia-ftp-logs.png) | Falhas de autenticação registradas pelo vsftpd em `/var/log/auth.log`, com origem no Kali. | Comprovado por imagem |
+| Logs de autenticação | ![Logs de autenticação FTP](../images/02-ftp/ftp-logs-autenticacao.png) | Registros de falhas de autenticação FTP (origem Kali). | Comprovado por imagem |
 
-## Comando esperado
+## Resultado real do cenário
+
+- **Comprovado por imagem:** falhas de autenticação FTP registradas pelo vsftpd em `/var/log/auth.log`, com origem no Kali (`192.168.56.102`).
+- **Comprovado por imagem:** login manual com credencial padrão de laboratório conhecida resultou em `230 Login successful`.
+- **Comprovado por imagem:** tentativa com credencial incorreta resultou em `530 Login incorrect`.
+- **Relatado pelo autor:** testes de autenticação com Medusa foram realizados no laboratório.
+- **Não comprovado / não afirmado:** nenhuma credencial foi descoberta por força bruta; nenhum acesso foi obtido via Medusa. Não há evidência de que os scripts `ataque_*.sh` tenham sido executados.
+
+> **Decisão de documentação:** o acesso FTP bem-sucedido registrado foi um **login manual com credencial conhecida** do laboratório (credencial padrão), não uma descoberta por força bruta.
+
+## Comandos de estudo (não executados neste laboratório como automação comprovada)
+
+Os comandos abaixo são mantidos como referência conceitual/didática. As wordlists e scripts citados foram mantidos apenas no ambiente local do autor e não integram a versão pública deste repositório. **Não** foram validados como executados com sucesso neste laboratório e **não** devem ser interpretados como evidência de descoberta de credencial.
 
 ```bash
-export ALVO=<IP_ALVO>
+# Referência conceitual (não executado/comprovado neste laboratório)
+export ALVO=192.168.56.101
 medusa -h "$ALVO" -u msfadmin -P wordlists/senhas_ftp.txt -M ftp -t 4 -F
 ```
 
-Parâmetros relevantes:
+Variante conceitual (múltiplos usuários × lista de senhas):
+
+```bash
+# Referência conceitual (não executado/comprovado neste laboratório)
+medusa -h "$ALVO" -U wordlists/usuarios_ftp.txt -P wordlists/senhas_ftp.txt -M ftp -t 4 -F
+```
+
+Parâmetros relevantes (referência):
 
 | Parâmetro | Função |
 |---|---|
 | `-h` | Host alvo |
-| `-u` | Usuário único |
+| `-u` / `-U` | Usuário único / lista de usuários |
 | `-P` | Wordlist de senhas |
 | `-M ftp` | Módulo FTP |
 | `-t 4` | 4 threads paralelas |
 | `-F` | Interrompe ao encontrar a primeira credencial válida |
 
-**Variante opcional — vários usuários × lista de senhas (força bruta cruzada):**
+## Validação manual (comprovada)
+
+A validação de acesso documentada foi manual, com credencial padrão de laboratório conhecida:
 
 ```bash
-medusa -h "$ALVO" -U wordlists/usuarios_ftp.txt -P wordlists/senhas_ftp.txt -M ftp -t 4 -F
+ftp 192.168.56.101
+# usuário/senha: credencial padrão do laboratório (contexto didático)
+# comandos de validação: pwd, ls, quit
 ```
 
-Nessa variante, `-U` substitui `-u` para testar múltiplos usuários candidatos. O objetivo é cobrir combinações usuário/senha; diferentemente do spraying, aqui há múltiplas senhas e múltiplos usuários. Remova `-F` se quiser observar todos os pares válidos encontrados.
+## Script de apoio (mantido localmente)
 
-Opcional: `-e ns` para testar senha vazia (`n`) e senha igual ao nome de usuário (`s`).
+Um script de apoio didático para o cenário FTP (`scripts/ataque_ftp.sh`) foi mantido apenas no ambiente local do autor e **não integra a versão pública** deste repositório. Ele **não foi executado** neste laboratório e **não deve ser tratado como evidência**; a descrição acima preserva apenas seu valor conceitual.
 
-## Script de apoio
+## Divergência registrada
 
-O script [`../scripts/ataque_ftp.sh`](../scripts/ataque_ftp.sh) automatiza a montagem do comando com variáveis de ambiente:
-
-```bash
-export ALVO=<IP_ALVO>
-chmod +x scripts/ataque_ftp.sh
-./scripts/ataque_ftp.sh
-```
-
-O script valida a existência da wordlist antes de executar e imprime o comando completo para facilitar a captura de evidência.
-
-## Validação de acesso
-
-Ao identificar uma credencial válida, valide o acesso manualmente:
-
-```bash
-ftp <IP_ALVO>
-# informe usuário e senha identificados
-# comandos úteis: pwd, ls, quit
-```
-
-## Evidências (PENDENTE)
-
-Nenhum comando foi executado na criação deste repositório. Preencha após a execução real no laboratório.
-
-| Evidência | Status | Arquivo esperado |
-|---|---|---|
-| Saída do Nmap confirmando porta 21 | PENDENTE | `images/01-ftp-nmap.png` |
-| Execução do Medusa com credencial identificada | PENDENTE | `images/01-ftp-medusa.png` |
-| Validação de login FTP | PENDENTE | `images/01-ftp-validacao.png` |
-
-<!-- CAPTURA: nmap -sV -p 21 <IP_ALVO> -->
-<!-- CAPTURA: execução do medusa/ataque_ftp.sh mostrando credencial encontrada -->
-<!-- CAPTURA: sessão ftp autenticada com pwd/ls -->
+- A captura `criacao-wordlists.png` mostra wordlists no ambiente do laboratório que podem ser diferentes das wordlists didáticas mantidas localmente pelo autor (não publicadas neste repositório). Essas wordlists permanecem como artefatos didáticos locais.
 
 ## Observações
 
-- O usuário `msfadmin` e senhas como `msfadmin` são credenciais **DEFAULT do ambiente vulnerável** Metasploitable 2, usadas aqui apenas como contexto de laboratório.
+- O usuário `msfadmin` é credencial **DEFAULT** do Metasploitable 2, usada aqui apenas como contexto de laboratório controlado.
 - Em ambientes reais, serviços FTP sem criptografia expõem credenciais em trânsito; prefira SFTP/FTPS.
 - Consulte [`05-mitigacoes.md`](05-mitigacoes.md) para contramedidas.

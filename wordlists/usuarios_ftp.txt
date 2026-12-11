@@ -1,5 +1,0 @@
-msfadmin
-user
-anonymous
-root
-service
